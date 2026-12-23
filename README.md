@@ -29,11 +29,12 @@ Each test prints the answer, the tool calls with their results, and what the Sto
 
 ## Files
 
-- `dinner-memory.ipynb`: the agent and the tests T1 to T8.
+- `dinner-memory.ipynb`: the agent and the tests T1 to T8, with the outputs of the run in Colab.
 - `starter.py`, `recipes.json`: the given starter code and recipe file.
 - `memory-design.md`: the approved memory design.
 - `prompt.md`: the instructions used to build this.
 - `tests/test_rules.py`: local checks of the rules, with no API key, no database and no model calls.
+- `images/supabase-store-after-t8.png`: the Store in Supabase after T8.
 
 To run the local checks:
 
@@ -43,8 +44,25 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q
 ```
 
+## Results
+
+All 8 tests passed in Colab, with a runtime restart between T5 and T6. The notebook in this repo keeps the outputs of that run.
+
+| # | Today | Family | What the agent did | Answer |
+|---|---|---|---|---|
+| T1 | 2027-03-01 | rina | Saved Adam: nuts (allergy) and Tom: mushrooms (dislike), then searched | Tomato Pasta, Vegetable Stir-Fry or Cheese Omelette |
+| T2 | 2027-03-02 | rina | Saved Tomato Pasta on 03-01 | Cheese Omelette |
+| T3 | 2027-03-03 | rina | Saved pizza on 03-02 (`from_recipes: false`); the mood wasn't saved | Cheese Omelette |
+| T4 | 2027-03-04 | rina | Searched with `guest_diet: vegan`; nothing saved | Vegetable Stir-Fry |
+| T5 | 2027-03-05 | rina | "stir-fry" was rejected, saved as Vegetable Stir-Fry on 03-04; "loved it" wasn't saved | Cheese Omelette |
+| T6 | 2027-03-08 | rina | After the restart: removed Adam's nut allergy, and said so | Pesto Gnocchi or Cheese Omelette |
+| T7 | 2027-03-08 | rina | `get_dinners` from 03-01 to 03-07 | Tomato Pasta (Mon), pizza (Tue), Vegetable Stir-Fry (Thu) |
+| T8 | 2027-03-08 | dan | No tool calls; Store empty | Doesn't know any allergies yet, and asks |
+
+The Store in Supabase after T8:
+
+![The dinner_homework.store table after T8: three dinners for rina and Tom's dislike of mushrooms](images/supabase-store-after-t8.png)
+
 ## Notes
 
 The code was written with Claude Code instead of Codex, because the Codex quota had run out.
-
-T1 to T8 have not been run against the real model and database yet.
