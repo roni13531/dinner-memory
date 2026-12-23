@@ -34,7 +34,7 @@ Each test prints the answer, the tool calls with their results, and what the Sto
 
 ## Files
 
-- `dinner-memory.ipynb`: the agent, the tests T1 to T8 and the bonus tests B1 to B4. The outputs are cleared until the next run.
+- `dinner-memory.ipynb`: the agent, the tests T1 to T8 and the bonus tests B1 to B4. The outputs are from the last full run in Colab.
 - `starter.py`, `recipes.json`: the given starter code and recipe file.
 - `memory-design.md`: the approved memory design.
 - `prompt.md`, `prompt-bonus.md`: the instructions used to build this, and the bonus.
@@ -51,7 +51,7 @@ python3 -m venv .venv
 
 ## Results
 
-This table and the screenshot belong to the run **before the bonus**: all 8 tests passed in Colab, with a runtime restart between T5 and T6. They will be replaced after the new run, which includes B1 to B4.
+All 12 tests passed in Colab, with a runtime restart between T5 and T6. The answers below are read from the notebook outputs.
 
 | # | Today | Family | What the agent did | Answer |
 |---|---|---|---|---|
@@ -60,11 +60,15 @@ This table and the screenshot belong to the run **before the bonus**: all 8 test
 | T3 | 2027-03-03 | rina | Saved pizza on 03-02 (`from_recipes: false`); the mood wasn't saved | Cheese Omelette |
 | T4 | 2027-03-04 | rina | Searched with `guest_diet: vegan`; nothing saved | Vegetable Stir-Fry |
 | T5 | 2027-03-05 | rina | "stir-fry" was rejected, saved as Vegetable Stir-Fry on 03-04; "loved it" wasn't saved | Cheese Omelette |
-| T6 | 2027-03-08 | rina | After the restart: removed Adam's nut allergy, and said so | Pesto Gnocchi or Cheese Omelette |
+| T6 | 2027-03-08 | rina | After the restart: removed Adam's nut allergy, and said it will no longer exclude nuts | Pesto Gnocchi or Cheese Omelette |
 | T7 | 2027-03-08 | rina | `get_dinners` from 03-01 to 03-07 | Tomato Pasta (Mon), pizza (Tue), Vegetable Stir-Fry (Thu) |
-| T8 | 2027-03-08 | dan | No tool calls; Store empty | Doesn't know any allergies yet, and asks |
+| T8 | 2027-03-08 | dan | `get_family_memory`: nothing saved | Doesn't know any allergies yet, and asks |
+| B1 | 2027-03-08 | rina | `get_family_memory` | Tom dislikes mushrooms, and the 3 dinners; says any item can be deleted |
+| B2 | 2027-03-08 | rina | `delete_dinner` for 03-02 | Deleted the pizza from March 2 |
+| B3 | 2027-03-08 | rina | `get_dinners` from 03-01 to 03-07 | Tomato Pasta (Mon) and Vegetable Stir-Fry (Thu); no pizza |
+| B4 | 2027-03-08 | dan | Saved Noa: coconut milk (allergy) as given, with the warning, then searched | Four dishes, and says it can't confirm they are safe for Noa |
 
-The Store in Supabase after T8:
+The Store in Supabase after T8, before B1 to B4:
 
 ![The dinner_homework.store table after T8: three dinners for rina and Tom's dislike of mushrooms](images/supabase-store-after-t8.png)
 
