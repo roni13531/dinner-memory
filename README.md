@@ -7,6 +7,10 @@ It keeps two kinds of long-term memory in a Postgres Store (Supabase):
 - **Food restrictions**: allergies and dislikes of family members. The recipe tool reads them and removes unsuitable dishes by code.
 - **Dinners that were really eaten**: a dish eaten less than 7 days ago is not suggested again, and the agent can answer "what did we eat last week?".
 
+The family can ask "What do you know about us?" to see everything the agent remembers, and ask it to delete a restriction or a dinner.
+
+Ingredient words get the label the recipe file uses (walnuts -> nuts). In a plant product the plant word decides: almond milk is `nuts`, and coconut milk has no label, so it is saved as given with a warning that the recipe file can't confirm which dishes are safe.
+
 A guest's diet, the agent's suggestions, moods and guesses are not saved. The full design is in [memory-design.md](memory-design.md).
 
 [Open in Colab](https://colab.research.google.com/github/roni13531/dinner-memory/blob/main/dinner-memory.ipynb)
@@ -24,15 +28,16 @@ Add two Colab Secrets (the key icon in Colab's left bar) and give the notebook a
 2. Run the cells from the top, down to **Test helpers**.
 3. Run **Clear the Store** once, then the tests T1 to T5.
 4. Runtime > Restart session, run the cells from **Setup** down to **Test helpers** again (don't clear the Store), then run T6 to T8.
+5. Take the screenshot of the `store` table in Supabase, then run the bonus tests B1 to B4. They change the Store.
 
 Each test prints the answer, the tool calls with their results, and what the Store holds for the family.
 
 ## Files
 
-- `dinner-memory.ipynb`: the agent and the tests T1 to T8, with the outputs of the run in Colab.
+- `dinner-memory.ipynb`: the agent, the tests T1 to T8 and the bonus tests B1 to B4. The outputs are cleared until the next run.
 - `starter.py`, `recipes.json`: the given starter code and recipe file.
 - `memory-design.md`: the approved memory design.
-- `prompt.md`: the instructions used to build this.
+- `prompt.md`, `prompt-bonus.md`: the instructions used to build this, and the bonus.
 - `tests/test_rules.py`: local checks of the rules, with no API key, no database and no model calls.
 - `images/supabase-store-after-t8.png`: the Store in Supabase after T8.
 
@@ -46,7 +51,7 @@ python3 -m venv .venv
 
 ## Results
 
-All 8 tests passed in Colab, with a runtime restart between T5 and T6. The notebook in this repo keeps the outputs of that run.
+This table and the screenshot belong to the run **before the bonus**: all 8 tests passed in Colab, with a runtime restart between T5 and T6. They will be replaced after the new run, which includes B1 to B4.
 
 | # | Today | Family | What the agent did | Answer |
 |---|---|---|---|---|

@@ -6,7 +6,7 @@ InMemoryStore and a fake runtime: no API key, no Supabase and no model calls.
 Run: .venv/bin/python -m pytest -q
 """
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -335,3 +335,159 @@ def test_tool_schemas_hide_runtime():
 def test_model_named_once():
     sources = "\n".join(CELLS.values())
     assert sources.count("gpt-6-luna") == 1
+
+
+# --- bonus: get_family_memory ----------------------------------------------------------------
+
+def test_family_memory_empty(rina):
+    assert rina.run("get_family_memory", D(8)) == "Nothing is saved about this family yet."
+
+
+def test_family_memory_after_t1_to_t5(rina):
+    run_t1_to_t5(rina)
+    out = rina.run("get_family_memory", D(8))
+    assert "Adam: nuts (allergy, said on 2027-03-01)" in out
+    assert "Tom: mushrooms (dislike, said on 2027-03-01)" in out
+    assert "3 saved in total" in out
+    lines = out.splitlines()
+    newest = [l for l in lines if l.startswith("- 2027")]
+    assert [l[2:12] for l in newest] == ["2027-03-04", "2027-03-02", "2027-03-01"]
+    assert "get_dinners" not in out
+
+
+def test_family_memory_only_restrictions_or_only_dinners(store):
+    a, b = Family(store, "a"), Family(store, "b")
+    a.run("save_restriction", D(1), person="Tom", ingredient="mushrooms", kind="dislike")
+    assert "Dinners: none saved." in a.run("get_family_memory", D(8))
+    b.run("save_dinner", D(2), dinner_date="2027-03-01", dish="pizza", from_recipes=False)
+    out = b.run("get_family_memory", D(8))
+    assert "- none saved" in out and "1 saved in total" in out
+
+
+def test_family_memory_more_than_30_dinners(rina):
+    start = date(2027, 1, 1)
+    for n in range(35):
+        day = start + timedelta(days=n)
+        rina.run("save_dinner", D(8), dinner_date=day.isoformat(), dish="pizza", from_recipes=False)
+    out = rina.run("get_family_memory", D(8))
+    shown = [l[2:12] for l in out.splitlines() if l.startswith("- 2027")]
+    assert "35 saved in total" in out and len(shown) == 30
+    assert shown[0] == (start + timedelta(days=34)).isoformat()      # newest first
+    assert shown[-1] == (start + timedelta(days=5)).isoformat()      # the 5 oldest are left out
+    assert "get_dinners can show them" in out
+
+
+def test_family_memory_reads_past_one_page(rina):
+    for n in range(7):
+        rina.run("save_dinner", D(8), dinner_date=(date(2027, 1, 1) + timedelta(days=n)).isoformat(),
+                 dish="pizza", from_recipes=False)
+    assert len(NB["read_all_dinners"](rina.store, "rina", page=3)) == 7
+
+
+# --- bonus: delete_dinner --------------------------------------------------------------------
+
+def test_delete_dinner(rina):
+    run_t1_to_t5(rina)
+    assert rina.run("delete_dinner", D(8), dinner_date="2027-03-02") == "Deleted: pizza on 2027-03-02."
+    week = rina.run("get_dinners", D(8), start_date="2027-03-01", end_date="2027-03-07")
+    assert "pizza" not in week and "Tomato Pasta" in week and "Vegetable Stir-Fry" in week
+    assert len([k for (ns, k) in rina.items() if ns[1] == "restrictions"]) == 2
+
+
+def test_delete_dinner_missing_date(rina):
+    run_t1_to_t5(rina)
+    before = rina.items()
+    out = rina.run("delete_dinner", D(8), dinner_date="2027-03-03")
+    assert out == "Nothing deleted: no dinner is saved on 2027-03-03."
+    assert rina.items() == before
+    assert rina.run("delete_dinner", D(8), dinner_date="March 2").startswith("Nothing deleted")
+
+
+def test_correcting_a_dinner_replaces_it(rina):
+    rina.run("save_dinner", D(2), dinner_date="2027-03-01", dish="Tomato Pasta", from_recipes=True)
+    rina.run("save_dinner", D(2), dinner_date="2027-03-01", dish="Lentil Soup", from_recipes=True)
+    assert rina.items() == {(("rina", "dinners"), "2027-03-01"):
+                            {"date": "2027-03-01", "dish": "Lentil Soup", "from_recipes": True}}
+
+
+def test_dan_cannot_see_or_delete_rina(store, rina):
+    run_t1_to_t5(rina)
+    before = rina.items()
+    dan = Family(store, "dan")
+    assert dan.run("get_family_memory", D(8)) == "Nothing is saved about this family yet."
+    assert dan.run("delete_dinner", D(8), dinner_date="2027-03-02").startswith("Nothing deleted")
+    assert "no saved restriction" in dan.run("remove_restriction", D(8), person="Tom", ingredient="mushrooms")
+    assert rina.items() == before
+
+
+# --- ingredient words ------------------------------------------------------------------------
+
+@pytest.mark.parametrize("words, saved_as", [
+    ("walnuts", "nuts"), ("peanuts", "nuts"), ("pine nuts", "nuts"), ("cheese", "dairy"),
+    ("chicken stock", "meat"), ("eggplant", "eggplant"),
+    ("almond milk", "nuts"), ("peanut butter", "nuts"), ("cashew cream", "nuts"),
+    ("coconut milk", "coconut milk"), ("soy milk", "soy milk"), ("oat milk", "oat milk"),
+    ("rice milk", "rice milk"), ("cocoa butter", "cocoa butter"), ("coconut yogurt", "coconut yogurt"),
+    ("milk", "dairy"), ("butter", "dairy"), ("goat cheese", "dairy"),
+])
+def test_ingredient_words(words, saved_as):
+    assert NB["canonical_ingredient"](words) == saved_as
+
+
+def test_coconut_milk_allergy_saved_as_given_with_warning(store):
+    dan = Family(store, "dan")
+    out = dan.run("save_restriction", D(8), person="Noa", ingredient="coconut milk", kind="allergy")
+    assert out.startswith("Saved: Noa - coconut milk (allergy).")
+    assert "can't confirm which dishes are safe" in out and "Tell the user" in out
+    assert dan.items() == {(("dan", "restrictions"), "noa:coconut milk"):
+                           {"person": "Noa", "ingredient": "coconut milk", "kind": "allergy", "said_on": "2027-03-08"}}
+    result = dan.run("find_recipes", D(8), max_minutes=20)
+    assert {r["name"] for r in result["recipes"]} == {"Tomato Pasta", "Pesto Gnocchi", "Vegetable Stir-Fry", "Cheese Omelette"}
+    assert any("coconut milk" in w for w in result["warnings"])
+
+
+def test_label_ingredient_has_no_warning(rina):
+    out = rina.run("save_restriction", D(1), person="Adam", ingredient="almond milk", kind="allergy")
+    assert out == "Saved: Adam - nuts (allergy)."
+
+
+def test_two_labels_save_and_remove_nothing(rina):
+    out = rina.run("save_restriction", D(1), person="Lily", ingredient="milk and nuts", kind="allergy")
+    assert out.startswith("Nothing was done") and "dairy, nuts" in out and "separately" in out
+    assert rina.items() == {}
+    rina.run("save_restriction", D(1), person="Lily", ingredient="milk", kind="allergy")
+    out = rina.run("remove_restriction", D(8), person="Lily", ingredient="milk and nuts")
+    assert out.startswith("Nothing was done")
+    assert list(rina.items()) == [(("rina", "restrictions"), "lily:dairy")]
+
+
+def test_guest_avoid_with_two_labels_excludes_both(rina):
+    names = rina.names(D(1), guest_avoid=["milk and nuts"])
+    assert names and not names & {"Pesto Gnocchi", "Pad Thai", "Cheese Omelette", "Mushroom Risotto"}
+    assert "warnings" not in rina.run("find_recipes", D(1), guest_avoid=["milk and nuts"])
+    assert rina.items() == {}
+
+
+def test_prompt_has_bonus_rules():
+    prompt = NB_GRAPH["build_system_prompt"](D(8), "x")
+    assert "get_family_memory" in prompt and "ask first" in prompt and "don't say that you noted it" in prompt
+
+
+# The graph cell, with a model that is never called (for the prompt test above).
+class _NoModel:
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _load_graph_cell():
+    import langchain.chat_models
+    original = langchain.chat_models.init_chat_model
+    langchain.chat_models.init_chat_model = lambda name: _NoModel()
+    try:
+        return load("context", "model", "helpers", "tools", "graph",
+                    checkpointer=InMemorySaver(), store=InMemoryStore())
+    finally:
+        langchain.chat_models.init_chat_model = original
+
+
+NB_GRAPH = _load_graph_cell()
